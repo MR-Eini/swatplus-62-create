@@ -161,7 +161,9 @@
           mix_sw = mix_sw + frac_mixed * soil(jj)%phys(l)%st
           mix_bd = mix_bd + frac_mixed * soil(jj)%phys(l)%bd
 
-          mix_rock = mix_rock + frac_mixed * soil(jj)%phys(l)%rock * sol_mass(l) / 100.
+          !! CREATE: rock is a share of the whole soil, so mix it by whole-soil mass (thickness;
+          !! bd of layer 1 is used for all layers), not by fine-earth mass; keeps it in 0-100
+          mix_rock = mix_rock + frac_mixed * soil(jj)%phys(l)%rock * soil(jj)%phys(l)%thick / 100.
           mix_sand = mix_sand + frac_mixed * soil(jj)%phys(l)%sand * sol_mass(l) / 100.
           mix_silt = mix_silt + frac_mixed * soil(jj)%phys(l)%silt * sol_mass(l) / 100.
           mix_clay = mix_clay + frac_mixed * soil(jj)%phys(l)%clay * sol_mass(l) / 100.
@@ -228,8 +230,8 @@
                                                                                           + frac_dep(l) * mix_silt)
           soil(jj)%phys(l)%sand = 100. / sol_mass(l) * (frac_non_mixed * soil(jj)%phys(l)%sand * sol_mass(l) / 100. &
                                                                                           + frac_dep(l) * mix_sand)
-          soil(jj)%phys(l)%rock = 100. / sol_mass(l) * (frac_non_mixed * soil(jj)%phys(l)%rock * sol_mass(l) / 100. &
-                                                                                          + frac_dep(l) * mix_rock)
+          soil(jj)%phys(l)%rock = Max(0., Min(98., frac_non_mixed * soil(jj)%phys(l)%rock &
+                                + 100. * frac_dep(l) * mix_rock / soil(jj)%phys(l)%thick))
           soil(jj)%phys(l)%st = frac_non_mixed * soil(jj)%phys(l)%st + frac_dep(l) * mix_sw
           !soil(jj)%phys(l)%bd = frac_non_mixed * soil(jj)%phys(l)%bd + frac_dep(l) * mix_bd
 
