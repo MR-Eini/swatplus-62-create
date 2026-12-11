@@ -117,8 +117,15 @@
           chsd_d(ich)%aqu_in_mm = (aq_ch(iaq)%ch(iaq_ch)%flo_fr * aq_ch(iaq)%hd%flo) / (10. * ob(icmd)%area_ha)
           !! add aquifer flow to inflow
           aqu_inflo = aq_ch(iaq)%ch(iaq_ch)%flo_fr * aq_ch(iaq)%hd%flo
-          rto = aqu_inflo / ht1%flo
-          ob(icmd)%tsin(:) = (1. + rto) * ob(icmd)%tsin(:)
+          !! CREATE: a channel without inflow from upstream (ht1%flo = 0) gave 0/0, which
+          !! made its flow and storage NaN for the rest of the run; spread the aquifer
+          !! inflow evenly over the time steps instead
+          if (ht1%flo > 1.e-6) then
+            rto = aqu_inflo / ht1%flo
+            ob(icmd)%tsin(:) = (1. + rto) * ob(icmd)%tsin(:)
+          else
+            ob(icmd)%tsin(:) = aqu_inflo / real(size(ob(icmd)%tsin))
+          end if
           ht1 = ht1 + aq_ch(iaq)%ch(iaq_ch)%flo_fr * aq_ch(iaq)%hd
           !rtb salt
           do isalt=1,cs_db%num_salts
