@@ -267,6 +267,9 @@
           if (ires > 0) then
             !! add surface runon to wetland
             ht1 = ob(icmd)%hin_sur + tile_fr_surf * ob(icmd)%hin_til
+            !! CREATE: hin_* are per area (mm, t/ha, kg/ha); wet(j) is m3, t, kg
+            ht1 = hru(j)%area_ha * ht1
+            ht1%flo = 10. * ht1%flo
             wet(j) = wet(j) + ht1
           else
             !! route across hru - infiltrate and deposit sediment
