@@ -31,6 +31,8 @@ Both exes print `Revision 62.0.0 - CREATE`. Use `BUILD_INFO.txt` or the release 
 |---|------|-------------------|-----|----------|
 | 1 | `src/pl_dormant.f90` | `rto` is hard-coded to 0 and the `alai_min` floor was removed, so LAI of **every perennial** (evergreens too) drops to exactly 0 at dormancy. | One line after the LAI reduction: `lai = max(lai, min(lai_init, alai_min))`. LAI stays at `lai_min` from `plants.plt`, as in rev 61, and is never raised above its pre-dormancy value. Biomass handling unchanged. (Priya, 2026-11-03.) | [#245](https://github.com/swat-model/swatplus/issues/245) (open) |
 | 2 | `src/plant_init.f90` | `igrow` has an initialiser, so it is `SAVE`d between calls. For a `perennial` with `days_mat > 0` it is never set, so `phumat` is summed from the planting day of whatever annual crop was initialised before it. Perennial PHU then depends on HRU order (Łupawa: two meadow groups with ~12× different `phumat`). | Reset `igrow = 0` for every plant, and let `perennial` start heat-unit accumulation on the same day as annual crops: when 0.15 of the year's base-0 heat units are reached. (Problem reported by Mikołaj, 2026-11-16. Start-day rule chosen after an A/B test on CREATE_PL, 2026-11-17; see *Versions*.) | not yet reported |
+| 3 | `src/rls_routenut.f90` (new), `src/nut_route_module.f90` (new), `src/hru_control.f90`, `src/time_control.f90` | `command.f90` adds the whole hydrograph of the sending object (orgn, sedp, no3, solp, nh3) to `hin_sur`, `hin_lat`, `hin_til` of the receiving HRU and converts it to kg/ha, but `hru_control` uses only `flo` and `sed`. The nutrients are lost in the receiver (Łupawa: 96% of organic N and sediment-bound P, 76% of dissolved P, 52% of NO3 from RUs go to another RU). | New routine `rls_routenut`, called after the routing calls, before infiltration. Surface runon: NO3+NO2, NH3, dissolved P to layer 1 (`mn%no3`, `mn%nh4`, `mp%lab`); organic N and sediment P to the layer 1 humus/manure/mineral P pools, split in proportion to the receiver's pools, so their export follows `nut_orgn`/`nut_psed`. Lateral flow: dissolved N and P to all layers, weighted by thickness like the water. Tile flow: `tile_fr_surf` to layer 1, the rest to the drain layer. Wetland receivers: lateral flow only (surface and tile already go to the wetland). Temporary mass check table at the end of `diagnostics.out`. **Test build, not released.** (Mikołaj and Mamad, 2026-12-11; Priya's diagnosis, 2026-12-01.) | not yet reported |
+| 4 | `src/hru_control.f90` | `rls_routesurf` (which adds tile inflow to `ls_overq`) is called only when `hin_sur%flo > 1.e-6`, so tile inflow on a day without surface runon is dropped. | For HRUs that are not wetlands, also call it when only `hin_til%flo > 1.e-6`. Small effect until the tile flow unit problem below is fixed. **Test build, not released.** | not yet reported |
 
 ### Build-only change (no effect on results)
 
@@ -50,6 +52,14 @@ From the `igrow` analysis. Neither is triggered by perennials whose `days_mat` e
 
 1. In the final heat-unit loop of `plant_init`, the northern-hemisphere branch calls `xmon(iday)` without wrapping days above 365. `xmon` then leaves the month unchanged.
 2. After the dormancy search loop for `null`/`null1`, `igrow = iday` is used even when the loop ended without finding the end of dormancy.
+
+Found while writing fixes 3 and 4. They change water or sediment, so each needs its own commit and test:
+
+3. **Routed sediment divided by area twice.** `command.f90` converts `hin_sur%sed` to t/ha; `rls_routesurf` divides it again by `area_ha` before the `trancap` check, so the routed sediment that reaches `sedyld` is too small by a factor of the receiver's area in ha.
+4. **Routed tile water converted twice.** `command.f90` converts `hin_til%flo` to mm; `rls_routesurf` divides it again by `10 * area_ha` when adding it to `ls_overq`, so almost no routed tile water reaches the receiver.
+5. **`rls_routeaqu` uses the wrong hydrograph.** It is called when `hin_aqu%flo > 0` but adds `hin_til%flo` and `hin_til%no3` to the bottom layer. `hin_aqu` is never reset or converted to per-area units in `command.f90`, so after the first aquifer inflow it is called every day. Only matters if an aquifer routes to an HRU or RU.
+6. **Wetland receivers mix units.** `hru_control` adds `hin_sur + hin_til` (mm and kg/ha) to `wet(j)`; it was not checked which units `wet(j)` uses.
+7. **`nut_psed`:** `man(1)%p` is counted twice in the attached P, and the active and stable mineral fractions are swapped.
 
 ## Build
 
@@ -95,6 +105,7 @@ Run the `create` and the `reference` exe on copies of the same TxtInOut. Both ar
 
 - **LAI (1):** in `hru_pw_*` / `basin_pw_*` output, perennial LAI no longer drops to 0.000 in winter; it stays at about `lai_min`.
 - **igrow (2):** only matters for perennials with `days_mat > 0`. With `fesc` `days_mat` 100–130, `phuplant` in `mgt_out` is about equal for HRU 3804 and HRU 7539 (Łupawa). With `days_mat = 0` everywhere, fix 2 changes nothing.
+- **Nutrient routing (3, 4):** compare with the `v62.0.0-create.2` exe, so only fixes 3 and 4 differ. At the end of `diagnostics.out` the mass check table should show `not_routed` near 0 for every component (only wetland receivers without surface runon can leave a rest). Water and sediment in `basin_wb` and `channel_sd` should be nearly unchanged; N and P loads in channels should rise; no soil pool should become negative. Then re-check crop yields and the N balance.
 
 ## Adding a fix
 
