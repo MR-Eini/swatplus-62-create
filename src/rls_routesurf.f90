@@ -29,7 +29,8 @@
       ifield = hru(j)%dbs%field
 
       !! compute infiltration from surface runon and tile flow to next landscape unit
-      ls_overq = ob(iob)%hin_sur%flo + (ob(iob)%hin_til%flo * tile_fr_surf) / (10. * hru(j)%area_ha)   ! m3/10*ha = mm
+      !! CREATE: hin_til%flo is already mm (command.f90), do not divide by 10 * area again
+      ls_overq = ob(iob)%hin_sur%flo + ob(iob)%hin_til%flo * tile_fr_surf   ! mm
       precip_eff = precip_eff + ls_overq
       
       !! add surface runon to subdaily effective precip
