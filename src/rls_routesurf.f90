@@ -55,7 +55,8 @@
       !end if
       
 !!    sediment deposition across the landscape
-      sed = ob(iob)%hin_sur%sed / hru(j)%area_ha
+      !! CREATE: hin_sur%sed is already t/ha (command.f90), do not divide by area again
+      sed = ob(iob)%hin_sur%sed
       !! use surface runoff (mm) for eiq - m3/(10 * ha) = mm
       trancap = hru(j)%topo%dep_co * usle_cfac(j) * ls_overq *        &
                 hru(j)%topo%slope**1.4 * hru(j)%field%wid**1.4
