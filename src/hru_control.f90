@@ -261,7 +261,8 @@
                   
         !!route overland flow across hru - add tile flow if not subirrigation or saturated buffer
         tile_fr_surf = 1.   !assume all tile goes overland until get saturated buffer dtbl
-        if (ob(icmd)%hin_sur%flo > 1.e-6) then
+        !! CREATE: also route tile inflow when there is no surface runon (not for wetlands)
+        if (ob(icmd)%hin_sur%flo > 1.e-6 .or. (ires == 0 .and. ob(icmd)%hin_til%flo > 1.e-6)) then
           !!route incoming surface runoff
           if (ires > 0) then
             !! add surface runon to wetland
