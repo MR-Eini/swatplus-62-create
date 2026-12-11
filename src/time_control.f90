@@ -53,6 +53,7 @@
       use output_ls_pesticide_module
       use water_body_module
       use water_allocation_module
+      use nut_route_module, only : nut_route_output
       !use reservoir_data_module
       
       implicit none
@@ -445,6 +446,9 @@
         end if
       end do
           
+      !! CREATE: mass check of the nutrients routed into receiving hrus -> diagnostics.out
+      call nut_route_output
+
       !! ave annual calibration output and reset time for next simulation
       call calsoft_ave_output
       yrs_print = time%yrs_prt

@@ -46,7 +46,7 @@
                   nut_nlch, nut_nminrl, nut_nrain, nut_orgn, nut_orgnc, nut_orgnc2, nut_pminrl, &
                   nut_pminrl2, nut_psed, nut_solp, path_ls_process, path_ls_runoff, path_ls_swrouting, &
                   pest_decay, pest_enrsb, pest_lch, pest_pl_up, pest_soil_tot, pl_community, pl_fert, &
-                  pl_graze, pl_grow, rls_routeaqu, rls_routesoil, rls_routesurf, rls_routetile, &
+                  pl_graze, pl_grow, rls_routeaqu, rls_routenut, rls_routesoil, rls_routesurf, rls_routetile, &
                   rsd_decomp, salt_chem_hru, salt_lch, salt_rain, salt_roadsalt, smp_bmpfixed, smp_filter, &
                   smp_grass_wway, sq_canopyint, sq_snom, sq_surfst, stmp_solt, stor_surfstor, surface, &
                   swr_latsed, swr_percmain, swr_substor, swr_subwq, varinit, wet_irrp, wetland_control, &
@@ -289,7 +289,12 @@
           !!Route incoming aquifer flow
           call rls_routeaqu (icmd)
         end if
-          
+
+        !! CREATE: add the routed nutrients (hin_sur, hin_lat, hin_til) to the soil pools
+        if (ob(icmd)%rcv_tot > 0) then
+          call rls_routenut (icmd, ires, tile_fr_surf)
+        end if
+
         !! compute crack volume
         if (bsn_cc%crk == 1) call sq_crackvol
                   
