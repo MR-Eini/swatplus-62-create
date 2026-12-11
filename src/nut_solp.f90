@@ -51,7 +51,10 @@
       hls_d(j)%tilelabp = 0.
       
       !Add solp into hru from surface runon to calculations HAK/KDW 7/14/22
-      soil1(j)%mp(1)%lab = soil1(j)%mp(1)%lab + ht1%solp !HAK/KDW
+      !! CREATE: removed. ht1 is non-zero only for wetland hrus, where it is the run-on that
+      !! hru_control already added to the pond, so its solp was counted twice. Routed solp
+      !! of hrus without a wetland is added to the soil by rls_routenut.
+      !soil1(j)%mp(1)%lab = soil1(j)%mp(1)%lab + ht1%solp !HAK/KDW
       
       !! compute soluble P lost in surface runoff
       xx = soil(j)%phys(1)%bd * soil(j)%phys(1)%d * hru(j)%nut%phoskd
