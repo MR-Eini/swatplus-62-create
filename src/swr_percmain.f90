@@ -71,7 +71,9 @@
       if (ires==0) then
         sepday = inflpcp + irrig(j)%applied + ht1%flo / (hru(j)%area_ha * 10.)
       else
-        sepday = inflpcp + ht1%flo / (hru(j)%area_ha * 10.)
+        !! CREATE: for a wetland, ht1 is the run-on that hru_control already added to the
+        !! pond (wet(j)); it reaches the soil only as seepage (inflpcp = water_seep)
+        sepday = inflpcp
       endif
       
       !hru(j)%water_seep = 0.
