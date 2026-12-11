@@ -36,6 +36,7 @@
       use hru_module, only : hru, usle_cfac, cklsp, surfq, sedyld, usle,       &
          ihru, qp_cms, usle_ei
       use soil_module
+      use time_module, only : time
       use erosion_module
       use climate_module
       
@@ -46,6 +47,11 @@
       real :: rock = 0.      !percent                |rock fragments
 
       j = ihru
+      if (time%yrc == 2017 .and. time%mo == 1 .and. time%day_mo == 13) then
+        write (9001,*) "DEBUG ero_ysed", j, surfq(j), qp_cms, hru(j)%area_ha, usle_cfac(j), &
+          hru(j)%lumv%usle_mult, soil(j)%phys(1)%rock
+        flush (9001)
+      end if
       
       !! initialize variables
       cklsp(j) = usle_cfac(j) * hru(j)%lumv%usle_mult
