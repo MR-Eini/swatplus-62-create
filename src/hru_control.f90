@@ -137,6 +137,9 @@
       hpc_d(j) = hpcz
       hscf_d(j) = hscfz
       hru(j)%water_seep = 0.
+      !! CREATE: reset, et_act sets them only when pet > 0 and the pond holds water
+      hru(j)%water_evap = 0.
+      wet_wat_d(j)%evap = 0.
       irrig(j)%demand = 0.
       hnb_d(j)%nuptake = 0.
       hnb_d(j)%puptake = 0.
@@ -745,11 +748,12 @@
         if (sp_ob%gwflow > 0) then
           gwflow_perc(j) = sepbtm(j)
         end if
-        !! add evap from impounded water (wetland) to et and esoil
-        hwb_d(j)%et = etday + hru(j)%water_evap
+        !! CREATE: evap from impounded water (wetland) is already in es_day (et_act takes it
+        !! from esleft), so it is not added to et and esoil a second time
+        hwb_d(j)%et = etday
         hwb_d(j)%ecanopy = canev
         hwb_d(j)%eplant = ep_day
-        hwb_d(j)%esoil = es_day + hru(j)%water_evap 
+        hwb_d(j)%esoil = es_day
         hwb_d(j)%wet_evap = hru(j)%water_evap 
         hwb_d(j)%wet_out = wet_outflow
         hwb_d(j)%wet_stor = wet(j)%flo / (10. * hru(j)%area_ha)
