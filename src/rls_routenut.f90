@@ -33,9 +33,10 @@
       use hru_module, only : hru, ihru
       use soil_module, only : soil
       use organic_mineral_mass_module, only : soil1
-      use hydrograph_module, only : ob, hyd_output
+      use hydrograph_module, only : ob, hyd_output, ht2
       use basin_module, only : bsn_cc
-      use nut_route_module, only : nrt_in, nrt_soil, nrt_aqu, nrt_wet
+      use nut_route_module, only : nrt_in, nrt_soil, nrt_aqu, nrt_wet, nrt_pass, nrt_pass_sed,      &
+                                   nrt_pass_orgn, nrt_pass_orgp, nrt_pass_minpa, nrt_pass_minps
 
       implicit none
 
@@ -65,6 +66,8 @@
       real :: p_act = 0.                      !kg P/ha   |
       real :: p_sta = 0.                      !kg P/ha   |
       real :: p_tot = 0.                      !kg P/ha   |
+      real :: f_pass = 0.                     !none      |share of routed sediment passing the hru
+      real :: sedp_pass = 0.                  !kg P/ha   |P on the passing sediment
       type (hyd_output) :: hsur               !          |surface runon, kg/ha
       type (hyd_output) :: hlat               !          |lateral inflow, kg/ha
       type (hyd_output) :: htil               !          |tile inflow, kg/ha
@@ -144,8 +147,20 @@
       nrt_soil(5) = nrt_soil(5) + dble((nh3_1 + nh3_d) * area)
       nrt_soil(4) = nrt_soil(4) + dble((solp_1 + solp_d) * area)
 
+      !! CREATE fix 15: routed sediment that passes the hru (ht2%sed from rls_routesurf, t)
+      !! keeps its organic N and P; hru_control adds them to sedorgn, sedorgp, sedminpa and
+      !! sedminps. Only the part on deposited sediment goes into layer 1.
+      f_pass = 0.
+      if (hsur%sed > 1.e-9 .and. area > 1.e-9) then
+        f_pass = Max(0., Min(1., ht2%sed / (hsur%sed * area)))
+      end if
+      nrt_pass_sed = f_pass * hsur%sed * area
+
       !! organic N on routed sediment -> humus N of layer 1, split by the current pools
       orgn = Max(0., hsur%orgn)
+      nrt_pass_orgn = f_pass * orgn
+      nrt_pass(1) = nrt_pass(1) + dble(nrt_pass_orgn * area)
+      orgn = orgn - nrt_pass_orgn
       if (orgn > 0.) then
         if (bsn_cc%cswat == 2) then
           pool = soil1(j)%hs(1)%n + soil1(j)%hp(1)%n
@@ -178,6 +193,19 @@
         p_act = soil1(j)%mp(1)%act
         p_sta = soil1(j)%mp(1)%sta
         p_tot = p_hum + p_man + p_act + p_sta
+        !! fix 15: P on the passing sediment, split like the receiver's pools
+        sedp_pass = f_pass * sedp
+        if (p_tot > 1.e-9) then
+          nrt_pass_orgp = sedp_pass * (p_hum + p_man) / p_tot
+          nrt_pass_minpa = sedp_pass * p_act / p_tot
+          nrt_pass_minps = sedp_pass * p_sta / p_tot
+        else
+          nrt_pass_orgp = sedp_pass
+        end if
+        nrt_pass(2) = nrt_pass(2) + dble(sedp_pass * area)
+        sedp = sedp - sedp_pass
+      end if
+      if (sedp > 0.) then
         if (p_tot > 1.e-9) then
           soil1(j)%hsta(1)%p = soil1(j)%hsta(1)%p + sedp * p_hum / p_tot
           soil1(j)%man(1)%p = soil1(j)%man(1)%p + sedp * p_man / p_tot

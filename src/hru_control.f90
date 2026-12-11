@@ -36,6 +36,8 @@
       use salt_module !rtb salt
       use cs_module !rtb cs
       use gwflow_module !rtb gwflow
+      use nut_route_module, only : nrt_pass_sed, nrt_pass_orgn, nrt_pass_orgp, nrt_pass_minpa,     &
+                                   nrt_pass_minps
 	    use tillage_data_module
       !use basin_module, only : bsn_cc
       
@@ -71,6 +73,7 @@
       real :: strsa_av = 0.         !              |
       integer :: icn = 0            !              |
       real :: xx = 0.               !              |
+      real :: sed_tot = 0.          !t             |sediment yield incl. routed sediment (fix 15)
       integer :: iob_out = 0        !              |object type out 
       integer :: iout = 0           !none          |counter
       integer :: iac = 0
@@ -298,6 +301,11 @@
         end if
 
         !! CREATE: add the routed nutrients (hin_sur, hin_lat, hin_til) to the soil pools
+        nrt_pass_sed = 0.
+        nrt_pass_orgn = 0.
+        nrt_pass_orgp = 0.
+        nrt_pass_minpa = 0.
+        nrt_pass_minps = 0.
         if (ob(icmd)%rcv_tot > 0) then
           call rls_routenut (icmd, ires, tile_fr_surf)
         end if
@@ -537,6 +545,11 @@
             call pest_enrsb
             if (sedyld(j) > 0.) call pest_pesty
 
+            !! CREATE fix 15: soil N and P are eroded with the hru's own sediment only;
+            !! the routed sediment that passes the hru carries its own (rls_routenut)
+            sed_tot = sedyld(j)
+            sedyld(j) = Max(0., sedyld(j) - nrt_pass_sed)
+
             !! static carbon organic n in runoff
             if (bsn_cc%cswat == 0) then
               call nut_orgn
@@ -547,8 +560,15 @@
               call nut_orgnc2
             end if
             call nut_psed
+            sedyld(j) = sed_tot
           end if
         end if
+
+        !! CREATE fix 15: N and P on routed sediment passing the hru leave with it
+        sedorgn(j) = sedorgn(j) + nrt_pass_orgn
+        sedorgp(j) = sedorgp(j) + nrt_pass_orgp
+        sedminpa(j) = sedminpa(j) + nrt_pass_minpa
+        sedminps(j) = sedminps(j) + nrt_pass_minps
 
         !! add nitrate in rainfall to soil profile
         call nut_nrain
