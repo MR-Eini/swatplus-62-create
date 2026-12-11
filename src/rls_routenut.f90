@@ -22,7 +22,7 @@
 !!      adds to ls_overq), the rest to the drain layer
 !!
 !!    Wetland/paddy hrus (ires > 0): hru_control passes hin_sur + tile_fr_surf * hin_til
-!!    to the wetland when hin_sur%flo > 1.e-6, so here only the lateral flow is added
+!!    to the wetland when hin_sur%flo or hin_til%flo > 1.e-6, so here only the lateral flow is added
 !!    to the soil (its water goes to the soil in rls_routesoil).
 !!    If hin_aqu%flo > 0, rls_routeaqu has already put hin_til%no3 in the bottom
 !!    layer, so the tile no3 is not added a second time.
@@ -102,7 +102,7 @@
 
       !! wetland/paddy: surface runon and tile flow go to the wetland in hru_control
       if (ires > 0) then
-        if (hsur%flo > 1.e-6) then
+        if (hsur%flo > 1.e-6 .or. htil%flo > 1.e-6) then
           nrt_wet(1) = nrt_wet(1) + dble((hsur%orgn + tile_fr_surf * htil%orgn) * area)
           nrt_wet(2) = nrt_wet(2) + dble((hsur%sedp + tile_fr_surf * htil%sedp) * area)
           nrt_wet(3) = nrt_wet(3) + dble((hsur%no3 + hsur%no2 +                              &
