@@ -79,7 +79,8 @@
         if (sd_ch(i)%chs < 1.e-9) sd_ch(i)%chs = .000001
         sd_ch(i)%chl = sd_chd(idb)%chl
         sd_ch(i)%chn = sd_chd(idb)%chn
-        if (sd_ch(i)%chn < .05) sd_ch(i)%chn = .05
+        !! floor lowered from 0.05 to 0.02 so lowland channels can use n 0.02-0.05 - CREATE fix
+        if (sd_ch(i)%chn < .02) sd_ch(i)%chn = .02
         sd_ch(i)%chk = sd_chd(idb)%chk      
         sd_ch(i)%bank_exp = sd_chd(idb)%bank_exp
         sd_ch(i)%cov = sd_chd(idb)%cov
