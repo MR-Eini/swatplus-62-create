@@ -317,7 +317,8 @@
         factm = -bc4_m + ch_nut(jnut)%ai2 * alg_m
         !ht3%solp = wq_semianalyt (tday, rt_delt, factm, 0., ht5%solp, dispin)
         xx = Theta (ch_nut(jnut)%bc4, thbc4,wtmp) * ht3%sedp
-        yy = Theta(ch_nut(jnut)%rs2, thrs2, wtmp) / (sd_chd(jrch)%chd)
+        !! rs2 is mg/m2/day, solp is mg/l: divide by 1000 * depth (as SWAT2012 watqual) - CREATE fix
+        yy = Theta(ch_nut(jnut)%rs2, thrs2, wtmp) / (1000. * sd_chd(jrch)%chd)
         zz = ch_nut(jnut)%ai2 * Theta(gra,thgra,wtmp) * algin
         ht3%solp = ht3%solp + (xx + yy - zz) * tday
         if (ht3%solp < 1.e-6) ht3%solp = 0.
