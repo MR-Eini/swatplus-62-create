@@ -269,7 +269,8 @@
         bc2_k = -Theta (ch_nut(jnut)%bc2, thbc2, wtmp)
         bc1_m = wq_k2m (tday, rt_delt, factk, ht3%nh3, ammoin)
         bc2_m = wq_k2m (tday, rt_delt, bc2_k, ht3%no2, ht3%no2)
-        factm = rk1_m + rk2_m - rs4_k + bc1_m * ch_nut(jnut)%ai5 + bc2_m * ch_nut(jnut)%ai6
+        !! QUAL2E eq III-28 has no organic N settling term; sediment O2 demand is in disoxin - CREATE fix
+        factm = rk1_m + rk2_m + bc1_m * ch_nut(jnut)%ai5 + bc2_m * ch_nut(jnut)%ai6
         ht3%dox = wq_semianalyt (tday, rt_delt, factm, factk, ht3%dox, ht3%dox)
         if (ht3%dox <0.) ht3%dox = 0.
           
