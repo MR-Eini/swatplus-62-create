@@ -237,7 +237,7 @@
         rk1_m = wq_k2m (tday, rt_delt, rk1_k, ht3%cbod, ht3%cbod)
         !! calculate corresponding m-term
         rk3_k=0.
-        if (rchdep > 0.001)  rk3_k = -Theta (ch_nut(jnut)%rk3, thrk3, wtmp) / rchdep
+        rk3_k = -Theta (ch_nut(jnut)%rk3, thrk3, wtmp)    !! 1/day, not divided by depth - CREATE fix
         factm = rk1_m
         factk = rk3_k
         ht3%cbod = wq_semianalyt (tday, rt_delt, factm, factk, ht3%cbod, ht3%cbod)
@@ -250,7 +250,7 @@
         bc1_k = bc1_k * 2.
         bc3_k = bc3_k * 2.
         rs4_k = 0.
-        if (rchdep > 0.001)  rs4_k = Theta (ch_nut(jnut)%rs4, thrs4, wtmp) / rchdep   
+        rs4_k = Theta (ch_nut(jnut)%rs4, thrs4, wtmp)     !! 1/day, not divided by depth - CREATE fix
 
         bc3_m = wq_k2m (tday, rt_delt, -bc3_k, ht3%orgn, ht3%orgn)
         factk = -rs4_k
@@ -299,7 +299,7 @@
         bc4_k = Theta (ch_nut(jnut)%bc4, thbc4,wtmp)
         bc4_m = wq_k2m (tday, rt_delt, -bc4_k, ht3%sedp, ht3%sedp) 
         rs5_k = 0.
-        if (rchdep > 0.001) rs5_k = Theta (ch_nut(jnut)%rs5, thrs5, wtmp) / rchdep 
+        rs5_k = Theta (ch_nut(jnut)%rs5, thrs5, wtmp)     !! 1/day, not divided by depth - CREATE fix
 
         factk = -rs5_k
         factm = bc4_m 
