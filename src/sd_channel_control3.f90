@@ -206,7 +206,8 @@
       if (ht1%flo > 1.e-6) then
           
         jnut = sd_dat(ich)%nut
-        ben_area = sd_ch(ich)%chw * sd_ch(ich)%chl
+        !! chw is m, chl is km: benthic area in m2 needs 1000 * chl - CREATE fix
+        ben_area = sd_ch(ich)%chw * sd_ch(ich)%chl * 1000.
       
         !! compute max flow depth and corresponding travel time during day
         inflo_rate = ht3%flo / 86400.
