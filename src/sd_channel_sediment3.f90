@@ -270,10 +270,11 @@
 
       bed_ero%sed = sd_ch(ich)%wash_bed_fr * ebtm_t
       !! calculate associated nutrients
-      bed_ero%orgn = bed_ero%sed * sd_ch(ich)%n_conc
-      bed_ero%sedp = (1. - sd_ch(ich)%p_bio) * bed_ero%sed * sd_ch(ich)%p_conc
+      !! t * mg/kg / 1000 = kg, as for bank erosion - CREATE fix
+      bed_ero%orgn = bed_ero%sed * sd_ch(ich)%n_conc / 1000.
+      bed_ero%sedp = (1. - sd_ch(ich)%p_bio) * bed_ero%sed * sd_ch(ich)%p_conc / 1000.
       bed_ero%no3 = 0.
-      bed_ero%solp = sd_ch(ich)%p_bio * bed_ero%sed * sd_ch(ich)%p_conc
+      bed_ero%solp = sd_ch(ich)%p_bio * bed_ero%sed * sd_ch(ich)%p_conc / 1000.
       bed_ero%no2 = 0.
       rto = bed_ero%flo / ht1%flo
       !ob(icmd)%tsin(:) = (1. - rto) * ob(icmd)%tsin(:)
