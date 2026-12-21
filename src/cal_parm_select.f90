@@ -262,7 +262,7 @@
                          chg_typ, chg_val, absmin, absmax)
                       
       case ("tile_latk")
-        hru(ielem)%sdr%lag = chg_par(hru(ielem)%sdr%latksat,           &
+        hru(ielem)%sdr%latksat = chg_par(hru(ielem)%sdr%latksat,       &  !! was written to lag - CREATE fix
                          chg_typ, chg_val, absmin, absmax)
                       
       !! SOL  
