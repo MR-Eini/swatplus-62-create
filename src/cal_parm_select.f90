@@ -238,6 +238,12 @@
       case ("tile_lag")
         hru(ielem)%sdr%lag = chg_par(hru(ielem)%sdr%lag,               &
                          chg_typ, chg_val, absmin, absmax)
+        !! recompute the tile flow factor from the new lag (was only done for tile_dtime) - CREATE fix
+        if (hru(ielem)%lumv%ldrain > 0 .and. hru(ielem)%sdr%lag > 0.01) then
+          hru(ielem)%lumv%tile_ttime = 1. - Exp(-24. / hru(ielem)%sdr%lag)
+        else
+          hru(ielem)%lumv%tile_ttime = 0.
+        end if
 
       case ("tile_rad")
         hru(ielem)%sdr%radius = chg_par(hru(ielem)%sdr%radius,         &
