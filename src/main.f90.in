@@ -43,8 +43,8 @@
       call proc_read
 
       call hyd_connect
+      call exco_db_read      !before recalldb_read: constant recalls use exco_om.exc
       call recalldb_read
-      call exco_db_read
       call dr_db_read
       
       allocate (cmd_next(sp_ob%objs))

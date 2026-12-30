@@ -38,9 +38,6 @@
           sed_ppm = Max (sed_ppm, wbody_prm%sed%nsed)
           !! update wetland sediment after settling
           wbody%sed = sed_ppm * wbody%flo / 1000000.
-          !! calculate sediment in the outflow and subtract from wetland
-          ht2%sed = sed_ppm * ht2%flo / 1000000.
-          wbody%sed = Max(0.,wbody%sed - ht2%sed)
           
           !! assume all sand aggregates and gravel settles
           wbody%sil = 0.
@@ -52,8 +49,11 @@
         end if
 
         !! compute sediment leaving reservoir - ppm -> t
-        !ht2%sed = sed_ppm * ht2%flo / 1000000.
-        !wbody%sed = wbody%sed - ht2%sed
+        !! CREATE fix 27: also when the concentration is not above the normal concentration nsed;
+        !! before, such a water body released no sediment at all
+        ht2%sed = Min (wbody%sed, sed_ppm * ht2%flo / 1000000.)
+        ht2%sed = Max (0., ht2%sed)
+        wbody%sed = Max (0., wbody%sed - ht2%sed)
 
       end if
 

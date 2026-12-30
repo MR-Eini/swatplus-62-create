@@ -360,8 +360,8 @@
                 else
                   ob(icmd)%hd(1) = hz
                 end if
-              !case (4)    !average annual
-              !  ob(icmd)%hd(1) = recall(irec)%hd(1,1)
+              case ("aa")    !constant (average annual)
+                ob(icmd)%hd(1) = recall(irec)%hd(1,1)
               end select
               
               rec_d(irec) = ob(icmd)%hd(1)

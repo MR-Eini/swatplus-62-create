@@ -33,8 +33,6 @@
           if (eof < 0) exit
           read (107,*,iostat=eof) header
           if (eof < 0) exit
-          read (107,*,iostat=eof) header
-          if (eof < 0) exit
           imax = 0
           do while (eof == 0)
             read (107,*,iostat=eof) titldum
@@ -44,19 +42,19 @@
           
           db_mx%exco_om = imax
           
-          allocate (exco(imax))       !! change to exco_om         
-          allocate (exco_om_num(imax), source = 0)
-          allocate (exco_om_name(imax))
+          allocate (exco(0:imax))       !! change to exco_om         
+          allocate (exco_om_name(0:imax))
           rewind (107)
           read (107,*,iostat=eof) titldum
-          if (eof < 0) exit
-          read (107,*,iostat=eof) header
           if (eof < 0) exit
           read (107,*,iostat=eof) header
           if (eof < 0) exit
       
           !read all export coefficient data
           do ii = 1, db_mx%exco_om
+            read (107,*,iostat=eof) titldum
+            if (eof < 0) exit
+            backspace (107)
             read (107,*,iostat=eof) exco_om_name(ii), exco(ii)   
             if (eof < 0) exit
           end do
@@ -65,14 +63,30 @@
         end do
       end if
       
+      ! xwalk with exco file to get sequential number
+      ! CREATE: one number per exco.exc row; several rows can use the same exco_om.exc row
+      allocate (exco_om_num(0:db_mx%exco), source = 0)
+      do iexco = 1, db_mx%exco
+        do iexco_om = 1, db_mx%exco_om
+          if (exco_db(iexco)%om_file == exco_om_name(iexco_om)) then
+            exco_om_num(iexco) = iexco_om
+            exit
+          end if
+        end do
+        if (exco_om_num(iexco) == 0) then
+          write (9001,*) "exco ", trim(exco_db(iexco)%name), ": ", trim(exco_db(iexco)%om_file), " not found in exco_om"
+        end if
+      end do
+      
       !set exco_om object hydrograph
-      !ob1 = sp_ob1%exco
-      !ob2 = sp_ob1%exco + sp_ob%exco - 1
-      !do iob = ob1, ob2
-      !  iexco = ob(iob)%props
-      !  iexco_om = exco_om_num(iexco)
-      !  ob(iob)%hd(1) = exco(iexco_om)
-      !end do
+      ob1 = sp_ob1%exco
+      ob2 = sp_ob1%exco + sp_ob%exco - 1
+      do iob = ob1, ob2
+        iexco = ob(iob)%props
+        iexco_om = 0
+        if (iexco > 0 .and. iexco <= db_mx%exco) iexco_om = exco_om_num(iexco)
+        if (iexco_om > 0) ob(iob)%hd(1) = exco(iexco_om)
+      end do
       
       return
       end subroutine exco_read_om
