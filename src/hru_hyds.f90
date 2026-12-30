@@ -69,7 +69,7 @@
       ob(icmd)%hd(3)%sedp = (sedorgp(j) + sedminpa(j) +                 &
                         sedminps(j)) * cnv_kg         !!sedorgp & sedminps
       ob(icmd)%hd(3)%no3 = surqno3(j) * cnv_kg        !!surqno3 & latno3 & no3gw
-      ob(icmd)%hd(3)%solp = (surqsolp(j) + hls_d(j)%tilelabp) * cnv_kg      !!surqsolp & sedminpa
+      ob(icmd)%hd(3)%solp = surqsolp(j) * cnv_kg      !!surqsolp (CREATE fix 29: tilelabp is in hd(5))
       ob(icmd)%hd(3)%chla = chl_a(j) *cnv_kg          !!chl_a
       ob(icmd)%hd(3)%nh3 = 0.                         !! NH3
       ob(icmd)%hd(3)%no2 = 0.                         !! NO2
@@ -139,6 +139,12 @@
       !tile flow hydrograph (5)
       ob(icmd)%hd(5)%flo = qtile * cnv_m3               !! tile flow
       ob(icmd)%hd(5)%no3 = tileno3(j) * cnv_kg          !! tile flow nitrate 
+      !! CREATE fix 29: soluble P from the drains leaves with the drain water
+      ob(icmd)%hd(5)%solp = hls_d(j)%tilelabp * cnv_kg  !! tile flow soluble P
+      !! CREATE option 30: imposed organic N and P concentrations in tile flow (mg/l, default 0);
+      !! mm * mg/l / 100 = kg/ha. Not taken from the soil pools
+      ob(icmd)%hd(5)%orgn = qtile * hru(j)%hyd%tile_orgn / 100. * cnv_kg
+      ob(icmd)%hd(5)%sedp = qtile * hru(j)%hyd%tile_orgp / 100. * cnv_kg
       !set constituents
       do ipest = 1, cs_db%num_pests
         obcs(icmd)%hd(5)%pest(ipest) = hpestb_d(j)%pest(ipest)%tileq * cnv_kg

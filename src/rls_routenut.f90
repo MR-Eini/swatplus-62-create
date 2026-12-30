@@ -160,7 +160,8 @@
       orgn = Max(0., hsur%orgn)
       nrt_pass_orgn = f_pass * orgn
       nrt_pass(1) = nrt_pass(1) + dble(nrt_pass_orgn * area)
-      orgn = orgn - nrt_pass_orgn
+      !! CREATE option 30: organic N in tile inflow is retained in layer 1
+      orgn = orgn - nrt_pass_orgn + Max(0., htil%orgn)
       if (orgn > 0.) then
         if (bsn_cc%cswat == 2) then
           pool = soil1(j)%hs(1)%n + soil1(j)%hp(1)%n
@@ -187,7 +188,7 @@
       !! P on routed sediment (organic + active and stable mineral, see hru_hyds) -> layer 1,
       !! split by the receiver's pools that nut_psed takes sediment P from
       sedp = Max(0., hsur%sedp)
-      if (sedp > 0.) then
+      if (sedp + htil%sedp > 0.) then
         p_hum = soil1(j)%hsta(1)%p
         p_man = soil1(j)%man(1)%p
         p_act = soil1(j)%mp(1)%act
@@ -205,6 +206,8 @@
         nrt_pass(2) = nrt_pass(2) + dble(sedp_pass * area)
         sedp = sedp - sedp_pass
       end if
+      !! CREATE option 30: organic P in tile inflow is retained in layer 1
+      sedp = sedp + Max(0., htil%sedp)
       if (sedp > 0.) then
         if (p_tot > 1.e-9) then
           soil1(j)%hsta(1)%p = soil1(j)%hsta(1)%p + sedp * p_hum / p_tot
