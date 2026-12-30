@@ -1,74 +1,124 @@
+
   subroutine recalldb_read
 
+      !! CREATE fix 25: read the list of recall (point source) files, then every file in it.
+      !! Two list formats are accepted:
+      !!   recall.rec     named in file.cio (SWAT+ up to rev 61, SWAT+ Editor, SWATprepR):
+      !!                  id, name, rec_typ, file; rec_typ 1 = daily, 2 = monthly, 3 = yearly,
+      !!                  4 = constant (file = name of a row in exco_om.exc or exco.exc)
+      !!   recall_db.rec  rev 62.0.0: id, name, and name, units, time step of six constituent files
+      
       use water_allocation_module
       use maximum_data_module
       use recall_module
       use hydrograph_module
+      use input_file_module
       
       implicit none
       
+      external :: recall_read
+      
       character (len=80) :: titldum = ""
       character (len=80) :: header = ""
+      character (len=25) :: recfile = ""   !           |name of the list of recall files
       integer :: eof = 0
       integer :: imax = 0
       integer :: i = 0
-      integer :: ii = 0
       integer :: k = 0
-      integer :: iom = 0
-      logical :: i_exist              !none       |check to determine if file exists
+      integer :: ityp = 0                  !           |rec_typ in recall.rec
+      logical :: i_exist = .false.         !none       |check to determine if file exists
+      logical :: old_format = .false.      !none       |true for recall.rec
       
-      !read all recall files
-      inquire (file="recall_db.rec", exist=i_exist)
-      if (i_exist .or. "recall_db.rec" /= "null") then
-      do
-        open (107,file="recall_db.rec")
+      recfile = in_rec%recall_rec
+      old_format = (recfile /= "null" .and. recfile /= "recall_db.rec")
+      if (old_format) then
+        inquire (file=recfile, exist=i_exist)
+        old_format = i_exist
+      end if
+      if (.not. old_format) then
+        recfile = "recall_db.rec"
+        inquire (file=recfile, exist=i_exist)
+      end if
+      
+      db_mx%recalldb_max = 0
+      if (i_exist) then
+        open (107,file=recfile)
         read (107,*,iostat=eof) titldum
-        if (eof < 0) exit
-        read (107,*,iostat=eof) header
-        if (eof < 0) exit
+        if (eof == 0) read (107,*,iostat=eof) header
         imax = 0
-          do while (eof == 0)
+        do while (eof == 0)
+          read (107,*,iostat=eof) i
+          if (eof == 0) imax = Max(imax,i)
+        end do
+        db_mx%recalldb_max = imax
+      
+        if (imax > 0) then
+          allocate (recall_db(0:imax))
+          allocate (recall(0:imax))
+          allocate (rec_d(imax))
+          allocate (rec_m(imax))
+          allocate (rec_y(imax))
+          allocate (rec_a(imax))
+      
+          rewind (107)
+          read (107,*) titldum
+          read (107,*) header
+          do
             read (107,*,iostat=eof) i
-            if (eof < 0) exit
-            imax = Max(imax,i) 
+            if (eof /= 0) exit
+            backspace (107)
+            if (old_format) then
+              read (107,*,iostat=eof) k, recall_db(i)%name, ityp, recall_db(i)%org_min%name
+              recall_db(i)%org_min%units = "mass"
+              select case (ityp)
+                case (1)
+                  recall_db(i)%org_min%tstep = "day"
+                case (2)
+                  recall_db(i)%org_min%tstep = "mo"
+                case (3)
+                  recall_db(i)%org_min%tstep = "yr"
+                case (4)
+                  recall_db(i)%org_min%tstep = "aa"
+                case default
+                  eof = 1
+              end select
+            else
+              read (107,*,iostat=eof) k, recall_db(i)%name, recall_db(i)%org_min,  &
+                                         recall_db(i)%pest, recall_db(i)%path,     &
+                                         recall_db(i)%hmet, recall_db(i)%salt,     &
+                                         recall_db(i)%constit
+            end if
+            if (eof /= 0) then
+              write (*,*) "ERROR: ", trim(recfile), ": row ", i, " is incomplete or has an unknown rec_typ"
+              write (9001,*) "ERROR: ", trim(recfile), ": row ", i, " is incomplete or has an unknown rec_typ"
+              error stop
+            end if
           end do
-          db_mx%recalldb_max = imax
-          
-      allocate (recall_db(0:imax))          
-      allocate (recall(0:imax))
-      allocate (rec_d(imax))
-      allocate (rec_m(imax))
-      allocate (rec_y(imax))
-      allocate (rec_a(imax))
+        end if
+        close (107)
       
-      rewind (107)
-      read (107,*,iostat=eof) titldum
-      if (eof < 0) exit
-      read (107,*,iostat=eof) header
-      if (eof < 0) exit
-      
-      do ii = 1, imax
-        read (107,*,iostat=eof) i
-        if (eof < 0) exit
-        backspace (107)
-        read (107,*,iostat = eof) k, recall_db(i)%name, recall_db(i)%org_min,  &
-                                     recall_db(i)%pest, recall_db(i)%path,     &
-                                     recall_db(i)%hmet, recall_db(i)%salt,     &
-                                     recall_db(i)%constit
-        if (eof < 0) exit
-                  
         !! read all organic mineral files
-        call recall_read (i)
-      end do
+        do i = 1, imax
+          if (recall_db(i)%org_min%name /= "") call recall_read (i)
+        end do
+      end if
       
-    end do
-    end if
-    close (107)
+      !! recall objects need a row in the list; without it the first day stops with an access violation
+      if (sp_ob%recall > db_mx%recalldb_max) then
+        write (*,*) "ERROR: ", sp_ob%recall, " recall objects in object.cnt, but ", db_mx%recalldb_max,    &
+                    " rows in ", trim(recfile)
+        write (9001,*) "ERROR: ", sp_ob%recall, " recall objects in object.cnt, but ", db_mx%recalldb_max, &
+                    " rows in ", trim(recfile)
+        error stop
+      end if
       
+      return
     end subroutine recalldb_read
     
 
     subroutine recall_read (irec)
+
+      !! CREATE fix 25: read the organic-mineral file of recall object irec, and pest.com
 
       use hydrograph_module
       use input_file_module
@@ -80,8 +130,6 @@
       use recall_module
       
       implicit none    
-      
-      external :: search
       
       integer, intent(in) :: irec
       character (len=80) :: titldum = ""!           |title of file
@@ -97,138 +145,86 @@
       logical :: i_exist              !none       |check to determine if file exists
       integer :: nbyr = 0             !none       !number of years the land use occurred 
       integer :: k = 0                !           |
-      integer :: iyrs = 0             !           | 
+      integer :: iyrs = 0             !none       |sequential year of simulation
       integer :: iyr_prev = 0         !none       |previous year
-      integer :: istep = 0            !           | 
+      integer :: istep = 0            !none       |row of recall%hd: day, month or 1
       integer :: ipestcom_db = 0      !none       !pointer to pestcom_db - fix*** ?? 
       integer :: ipc = 0              !none       |counter
       integer :: i = 0                !none       |counter
       integer :: ii = 0               !none       |counter
-      integer :: iexco_om = 0
-      integer :: iexo_allo = 0
-      integer :: idaystep = 0
-      integer :: jday1 = 0
-      integer :: mo1 = 0
-      integer :: iyr1 = 0
-      integer :: iprev
-      
-      eof = 0
-      imax = 0
-      istep = 0
-      idaystep = 0
+      integer :: iexco_om = 0         !none       |row of exco_om.exc
 
-      do 
+      recall_db(irec)%iorg_min = irec
+      recall(irec)%start_yr = 0
+      recall(irec)%end_yr = 0
+      eof = 0
+
+      select case (recall_db(irec)%org_min%tstep)
+        case ("day")
+          allocate (recall(irec)%hd(366,time%nbyr))
+        case ("mo")
+          allocate (recall(irec)%hd(12,time%nbyr))
+        case ("yr")
+          allocate (recall(irec)%hd(1,time%nbyr))
+          
+        case ("aa") !! constant: exco_om row with this name, or the one used by an exco.exc row
+          allocate (recall(irec)%hd(1,1))
+          iexco_om = 0
+          do i = 1, db_mx%exco_om
+            if (exco_om_name(i) == recall_db(irec)%org_min%name(1:16)) iexco_om = i
+          end do
+          if (iexco_om == 0) then
+            do i = 1, db_mx%exco
+              if (exco_db(i)%name == recall_db(irec)%org_min%name(1:16)) iexco_om = exco_om_num(i)
+            end do
+          end if
+          if (iexco_om == 0) call recall_error ("not found in exco_om.exc or exco.exc")
+          recall(irec)%hd(1,1) = exco(iexco_om)
+          
+        case default !! "sub" was never read correctly in rev 62.0.0
+          call recall_error ("time step '" // trim(recall_db(irec)%org_min%tstep) // "' is not supported")
+      end select
+
+      if (recall_db(irec)%org_min%tstep /= "aa") then
+        inquire (file=recall_db(irec)%org_min%name, exist=i_exist)
+        if (.not. i_exist) call recall_error ("file not found")
         open (108,file = recall_db(irec)%org_min%name)
         read (108,*,iostat=eof) titldum
-        if (eof < 0) exit
-        read (108,*,iostat=eof) nbyr
-        if (eof < 0) exit
-        read (108,*,iostat=eof) header
-        exit 
-      end do
+        if (eof == 0) read (108,*,iostat=eof) nbyr
+        if (eof == 0) read (108,*,iostat=eof) header
+        if (eof /= 0) call recall_error ("title, number of years or header is missing")
         
-      !! check if the org mineral has already been used in a previous recall object
-      do iprev = 1, irec
-        if (recall_db(irec)%org_min%name == recall_db(irec)%org_min%name) then
-          recall_db(irec)%iorg_min = iprev
-          exit
-        end if
-      end do
-          
-      !! if new org mineral, then read
-      if (recall_db(irec)%iorg_min == irec) then
-                
-        select case (recall_db(irec)%org_min%tstep)
-            
-          case ("sub") !! subdaily
-            allocate (recall(irec)%hyd_flo(time%step*366,time%nbyr), source = 0.)
-            allocate (recall(irec)%hd(366,time%nbyr))
-            
-          case ("day") !! daily
-            allocate (recall(irec)%hd(366,time%nbyr))
-            
-          case ("mo") !! monthly
-            allocate (recall(irec)%hd(12,time%nbyr))
-            
-          case ("yr") !! yearly
-            allocate (recall(irec)%hd(1,time%nbyr))
-
-        end select 
-        
-        !! save starting year of recall data
-        read (108,*,iostat=eof) jday, mo, day_mo, iyr
-        recall(irec)%start_yr = iyr
-        backspace (108)
-        
-        !! set start year if recall starts before start of simulation
-        if (recall(irec)%start_yr <= time%yrc) then
-          iyrs = 1
-          do
-            read (108,*,iostat=eof) jday, mo, day_mo, iyr
-            if (iyr == time%yrc)  then
-              exit
-            end if
-          end do
-          backspace (108)
-        else
-          !! seet star year if recall starts after start of  simulation
-          iyrs = recall(irec)%start_yr - time%yrc + 1
-        end if
-        
-        !! read and store data
         do 
-          iyr1 = iyr
-          read (108,*,iostat=eof) jday1, mo1, day_mo, iyr
+          read (108,*,iostat=eof) jday, mo, day_mo, iyr
           if (eof < 0) exit
+          if (eof > 0) call recall_error ("a row does not start with jday mo day_mo iyr")
+          if (recall(irec)%start_yr == 0) recall(irec)%start_yr = iyr
+          recall(irec)%end_yr = iyr
+          if (iyr < time%yrc) cycle
           if (iyr > time%yrc_end) exit
-          backspace (108)
           
-            !! increment iyrs (sequential year of recall data) if next year
-            if (iyr1 /= iyr) then
-              iyrs = iyrs + 1
-            end if
-            iyr1 = iyr
-          
-          !! read data for each time step
+          !! the column is the year of simulation, also if years are missing in the file
+          iyrs = iyr - time%yrc + 1
           select case (recall_db(irec)%org_min%tstep)
-            case ("sub") !! subdaily
-              !! convert m3/s -> m3
-              recall(irec)%hyd_flo(istep,iyrs) = ht1%flo * 86400. / time%step
-              
-              !! reset daily step and sum the daily hyd
-              if (istep > idaystep * time%step) then
-                !! convert daily flow m3/s -> m3 -- other subdaily inputs are in t and kg
-                !recall(i)%hd(idaystep,iyrs)%flo = recall(i)%hd(idaystep,iyrs)%flo * 86400. / time%step
-                idaystep = idaystep + 1
-                recall(irec)%hd(idaystep,iyrs) = recall(irec)%hd(idaystep,iyrs) + ht1
-              else
-                recall(irec)%hd(idaystep,iyrs) = recall(irec)%hd(idaystep,iyrs) + ht1
-              end if
-           
-            case ("day") !! daily
-              read (108,*,iostat=eof) jday, mo, day_mo, iyr, ob_typ, ob_name,    &
-                                                      recall(irec)%hd(jday1,iyrs)
-            case ("mo") !! monthly
-              read (108,*,iostat=eof) jday, mo, day_mo, iyr, ob_typ, ob_name,    &
-                                                      recall(irec)%hd(mo1,iyrs)
-              write (10108,*) jday, mo, day_mo, iyr, ob_typ, ob_name,    &
-                                                      recall(irec)%hd(mo1,iyrs)
-            case ("yr") !! yearly
-              read (108,*,iostat=eof) jday, mo, day_mo, iyr, ob_typ, ob_name, ht1
-              recall(irec)%hd(1,iyrs) = ht1
-            end select
-            
-        end do    !! read and store data
-        
-        !! save end year of recall data
-        recall(i)%end_yr = iyr
+            case ("day")
+              istep = jday
+            case ("mo")
+              istep = mo
+            case ("yr")
+              istep = 1
+          end select
+          if (istep < 1 .or. istep > size(recall(irec)%hd,1)) call recall_error ("day or month out of range")
+          
+          backspace (108)
+          read (108,*,iostat=eof) jday, mo, day_mo, iyr, ob_typ, ob_name, recall(irec)%hd(istep,iyrs)
+          if (eof /= 0) call recall_error ("a row has fewer than the 18 hydrograph values")
+        end do
         close (108)
-        
-      end if    !! if new org mineral, then read
+      end if
       
       !read all rec_pest files
       inquire (file="pest.com", exist=i_exist)
-      if (i_exist ) then
+      if (i_exist .and. .not. allocated(rec_pest)) then   !once for all recall objects
       do
         open (107,file="pest.com")
         read (107,*,iostat=eof) titldum
@@ -306,4 +302,14 @@
       end if     
       
       return
+      
+      contains
+      
+      subroutine recall_error (msg)
+        character (len=*), intent(in) :: msg
+        write (*,*) "ERROR: recall ", trim(recall_db(irec)%name), " (", trim(recall_db(irec)%org_min%name), "): ", msg
+        write (9001,*) "ERROR: recall ", trim(recall_db(irec)%name), " (", trim(recall_db(irec)%org_min%name), "): ", msg
+        error stop
+      end subroutine recall_error
+      
       end subroutine recall_read
