@@ -58,17 +58,21 @@ area <- { x <- readLines(file.path(base, "hru.con")); as.numeric(sapply(strsplit
 ls <- lapply(dirs, read_out, "hru_ls_yr.txt"); wb <- lapply(dirs, read_out, "hru_wb_yr.txt")
 wet <- lapply(dirs, read_out, "wetland_yr.txt"); hyd <- lapply(dirs, read_out, "hydout_yr.txt")
 kg <- function(d, col) sum(d[[col]] * area[d$unit])
-til <- function(d, col) sum(d[d$type == "ru" & d$hyd_typ == "til", col])
+# Routing units below about 8.5 ha have a delivery ratio < 1 for organic N, organic P and dissolved P
+# (dr_ru), so loads of the unit and of the HRU are compared only for larger units (one HRU per unit).
+big <- which(area > 8.5)
+til <- function(d, col) sum(d[d$type == "ru" & d$hyd_typ == "til" & as.integer(sub("\\D+", "", d$name)) %in% big, col])
+kg_big <- function(d, col) kg(d[d$unit %in% big, ], col)
 
 cat("Fix 28: organic N and P in lateral flow (mm x mg/l / 100 = kg/ha)\n")
 check("organic N added by lat_orgn = 10 mg/l, kg", kg(ls$lat, "sedorgn") - kg(ls$base, "sedorgn"), kg(wb$lat, "latq") * 10 / 100, 0.05)
 check("organic P added by lat_orgp = 1 mg/l, kg", kg(ls$lat, "sedorgp") - kg(ls$base, "sedorgp"), kg(wb$lat, "latq") * 1 / 100, 0.05)
 cat("Fix 29: dissolved P from drains leaves with the drain water\n")
-check("dissolved P in the drain hydrographs, kg", til(hyd$base, "solp"), kg(ls$base, "tilelabp"))
+check("dissolved P in the drain hydrographs, kg", til(hyd$base, "solp"), kg_big(ls$base, "tilelabp"))
 cat("Option 30: organic N and P in drain water\n")
 check("off by default: organic N in drain water, kg", til(hyd$base, "orgn"), 0)
-check("tile_orgn = 2 mg/l: organic N in drain water, kg", til(hyd$tile, "orgn"), kg(wb$tile, "qtile") * 2 / 100)
-check("tile_orgp = 0.1 mg/l: organic P in drain water, kg", til(hyd$tile, "sedp"), kg(wb$tile, "qtile") * 0.1 / 100)
+check("tile_orgn = 2 mg/l: organic N in drain water, kg", til(hyd$tile, "orgn"), kg_big(wb$tile, "qtile") * 2 / 100)
+check("tile_orgp = 0.1 mg/l: organic P in drain water, kg", til(hyd$tile, "sedp"), kg_big(wb$tile, "qtile") * 0.1 / 100)
 rt <- hyd$routed; to_ru <- rt[rt$type == "ru" & rt$hyd_typ == "til" & rt$objtyp == "ru", ]
 res["routed"] <- nrow(to_ru) > 0 && sum(to_ru$orgn) > 0
 cat(sprintf("%-4s drains routed to another unit: %d rows, %.4g kg organic N\n", if (res["routed"]) "ok" else "FAIL", nrow(to_ru), sum(to_ru$orgn)))
@@ -82,7 +86,8 @@ less("wet_nsetlr = 0.2 lowers organic N leaving wetlands, kg", sum(wet$nsetlr$or
 cat("Water is not changed by any of these\n")
 for (n in setdiff(names(dirs), c("base", "routed"))) check(paste("water yield,", n), kg(wb[[n]], "wateryld"), kg(wb$base, "wateryld"), 1e-6)
 if (length(a) > 3) {   # total loads against the exe before the change
+  # surqsolp is left out: drain P no longer goes into the soil of the next unit, so it falls a little
   old <- read_out(a[4], "hru_ls_yr.txt")
-  for (v in c("sedorgn", "surqno3", "lat3no3", "surqsolp", "tileno3", "tilelabp")) check(paste("unchanged from the old exe:", v), kg(ls$base, v), kg(old, v), 1e-4)
+  for (v in c("sedorgn", "surqno3", "lat3no3", "tileno3", "tilelabp")) check(paste("unchanged from the old exe:", v), kg(ls$base, v), kg(old, v), 1e-4)
 }
 cat(sum(res), "of", length(res), "checks passed\n"); if (!all(res)) quit(status = 1)
