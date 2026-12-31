@@ -47,9 +47,10 @@
       lagyld(j)=lagyld(j)+ latq(j) * hru(j)%km * hru(j)%hyd%lat_sed * soil(j)%det_lag
 
       !! organic n and p in the lateral flow     - by J.Jeong BREC 2011  
-      !mm*mg/L*1000L/m3*kg/1000000mg*m3/10ha-mm=kg/ha
-      sedorgn(j) = sedorgn(j) + latq(j) * hru(j)%hyd%lat_orgn /10000.
-      sedorgp(j) = sedorgp(j) + latq(j) * hru(j)%hyd%lat_orgp /10000.
+      !! CREATE fix 28: 1 mm on 1 ha = 10 m3 = 10,000 l; at 1 mg/l that is 0.01 kg,
+      !! so kg/ha = mm * mg/l / 100 (was / 10000)
+      sedorgn(j) = sedorgn(j) + latq(j) * hru(j)%hyd%lat_orgn / 100.
+      sedorgp(j) = sedorgp(j) + latq(j) * hru(j)%hyd%lat_orgp / 100.
 
       if (sedyld(j) < 0.) sedyld(j) = 0.
       if (sanyld(j) < 0.) sanyld(j) = 0.0

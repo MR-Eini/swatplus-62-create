@@ -64,6 +64,8 @@
            real :: perco = 0.       !!               |0-1           |percolation coefficient - linear adjustment to daily perc
            real :: lat_orgn = 0.
            real :: lat_orgp = 0.
+           real :: tile_orgn = 0.   !! CREATE        |mg/L          |organic N concentration in tile flow (calibration.cal only)
+           real :: tile_orgp = 0.   !! CREATE        |mg/L          |organic P concentration in tile flow (calibration.cal only)
            real :: pet_co  = 1.0
            real :: latq_co = 0.3    !!               |              |lateral soil flow coefficient - linear adjustment to daily lat flow
            real :: perco_lim = 1.   !!               |              |percolation coefficient-limits perc from bottom layer

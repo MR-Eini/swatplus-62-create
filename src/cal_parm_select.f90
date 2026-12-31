@@ -180,6 +180,30 @@
         hru(ielem)%hyd%lat_orgp = chg_par (hru(ielem)%hyd%lat_orgp,     & 
                          chg_typ, chg_val, absmin, absmax)
         
+      !! CREATE option 30: organic N and P in tile flow
+      case ("tile_orgn")
+        hru(ielem)%hyd%tile_orgn = chg_par (hru(ielem)%hyd%tile_orgn,   &
+                         chg_typ, chg_val, absmin, absmax)
+
+      case ("tile_orgp")
+        hru(ielem)%hyd%tile_orgp = chg_par (hru(ielem)%hyd%tile_orgp,   &
+                         chg_typ, chg_val, absmin, absmax)
+
+      !! CREATE option 31: nitrogen settling in the wetland of an hru (no effect without a wetland)
+      case ("wet_nsolr")
+        wet_prm(ielem)%nut%nsolr = chg_par (wet_prm(ielem)%nut%nsolr,   &
+                         chg_typ, chg_val, absmin, absmax)
+
+      case ("wet_nsetlr")
+        wet_prm(ielem)%nut%nsetlr1 = chg_par (wet_prm(ielem)%nut%nsetlr1,   &
+                         chg_typ, chg_val, absmin, absmax)
+        wet_prm(ielem)%nut%nsetlr2 = chg_par (wet_prm(ielem)%nut%nsetlr2,   &
+                         chg_typ, chg_val, absmin, absmax)
+
+      case ("wet_solnstl")
+        wet_prm(ielem)%soln_stl_fr = chg_par (wet_prm(ielem)%soln_stl_fr,   &
+                         chg_typ, chg_val, absmin, absmax)
+
       case ("field_len")
         hru(ielem)%field%length = chg_par(hru(ielem)%field%length,      &
                          chg_typ, chg_val, absmin, absmax)
